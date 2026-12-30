@@ -42,7 +42,7 @@ img.logo{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-
 </div>
 <datalist id="ls"></datalist><datalist id="lg"></datalist><datalist id="lb"></datalist>
 <div class="bar" role="group" aria-label="Outcomes"><button id="allk">All outcomes</button><button data-k="0">Goals</button><button data-k="1">Saves</button><button data-k="2">Missed</button><button data-k="3">Blocked</button><button id="reset">Reset filters</button></div>
-<div class="bar"><span class="seg" role="group" aria-label="Empty net shots"><span class="mut">Empty net shots</span><button data-en="">Include</button><button data-en="x">Leave out</button><button data-en="o">Only</button></span></div>
+<div class="bar"><span class="seg" role="group" aria-label="Empty net shots"><span class="mut">Empty net shots</span><button data-en="">Include</button><button data-en="x">Leave out</button><button data-en="o">Only</button></span><span class="seg" role="group" aria-label="Totals or per game" style="margin-left:14px"><span class="mut">Show numbers as</span><button data-pg="0">Totals</button><button data-pg="1">Per game</button></span></div>
 <div id="notes"></div>
 
 <div id="v-main">
@@ -64,6 +64,15 @@ img.logo{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-
 <div id="rank" hidden>
 <div class="bar" style="margin-top:12px"><label>Teams table shows<select class="side"><option value="0">Shots taken</option><option value="1">Shots allowed</option></select></label><label>Minimum shots for percentages<input type="number" id="min" value="20" min="1"></label></div>
 <p class="mut">Tap any column heading to sort by it, and tap again to reverse. Each table shows its top 100.</p>
+<section><h2>Percentiles</h2>
+<details><summary>How to read these</summary><p>A <b>percentile</b> says how much of the group someone is ahead of: 90 means a higher number than 90% of them. Higher isn't always better, for example with missed or blocked shots.</p>
+<p>In the box and whisker plot, the <b>box</b> holds the middle half of the group and the <b>line in it</b> is the median. The <b>whiskers</b> reach the furthest values that aren't unusual, and grey <b>dots</b> beyond them are outliers. Coloured diamonds are your picks.</p></details>
+<div class="bar"><label>Compare<select id="who"><option value="t">Teams</option><option value="p">Players (shooters)</option></select></label><label>Stat<select id="bstat"></select></label>
+<label class="pt">First team<select id="ha"></select></label><label class="pt">Second team<select id="hb"></select></label>
+<label class="pp">First player<input id="pa" list="lp" placeholder="Pick a player"></label><label class="pp">Second player<input id="pb" list="lp" placeholder="Pick a player"></label>
+<label class="pp">Minimum games<input type="number" id="ming" value="10" min="1"></label></div><datalist id="lp"></datalist>
+<div id="box"></div><div id="boxnote" class="mut"></div>
+<div class="grid"><div><h2 style="margin-top:12px">Every stat</h2><div id="pctbars"></div></div><div><h2 id="leadt" style="margin-top:12px"></h2><div class="wrap"><table id="lead"></table></div></div></div></section>
 <section><h2>Teams</h2><div class="wrap"><table id="rm"></table></div></section>
 <section><h2>Players (shooters)</h2><div class="wrap"><table id="rs"></table></div></section>
 <section><h2>Shot types</h2><p class="mut">Blocked shots aren't listed by type because the data doesn't record it.</p><div class="wrap"><table id="rt"></table></div></section>
@@ -101,7 +110,22 @@ const TN={wrist:"Wrist",snap:"Snap",slap:"Slap",backhand:"Backhand","tip-in":"Ti
 const tname=t=>TN[M.types[t]]??M.types[t];
 const sl=y=>`${y}-${String((y+1)%100).padStart(2,"0")}`;
 const n0=v=>Math.round(v).toLocaleString(),pc=(a,b,d=1)=>b?(100*a/b).toFixed(d)+"%":"–";
-let M,view="map",S={},kinds=[1,1,1,1],sorts={},page=0,game=null,spot=null,run=0,R,R2,pid={},en="",side=0,pct={tpct:0,spct:0},auto={team:false,opp:false},teamPick=null,G;
+let M,view="map",S={},kinds=[1,1,1,1],sorts={},page=0,game=null,spot=null,run=0,R,R2,pid={},en="",side=0,pct={tpct:0,spct:0},auto={team:false,opp:false},teamPick=null,G,perGame=0,NG=0,TG=new Map(),PG;
+// ---------- totals or per game ----------
+const dec=v=>v===0?"0":v<1?v.toFixed(3):v<100?v.toFixed(2):n0(v);
+const amt=(n,g)=>perGame?(g?n/g:0):n;
+const show=(n,g)=>perGame?(g?dec(n/g):"–"):n0(n);
+const cell=(n,g)=>({v:amt(n,g),s:show(n,g)});
+// How many games each team has in a selection, and how many games there are in all.
+// With a player picked, only games where that player recorded an attempt, faced one or blocked one are counted.
+function gameCount(data,f,side=0){const by=new Map(),all=new Set(),add=(key,t)=>{all.add(key);let s=by.get(t);if(!s)by.set(t,s=new Set());s.add(key)};
+ if(f.shooter!==null||f.goalie!==null||f.blocker!==null)scan(data,{...f,st:null,period:null,type:null,en:""},(c,i,k,g,team,home)=>add(c.season+"-"+c.game[i],side?g[home?3:2]:team),{all:true});
+ else for(const c of data)c.games.forEach((g,i)=>{if(g[0]<f.from||g[0]>f.to||(f.gtype&&g[1]!==f.gtype))return;
+  for(const home of [0,1]){const team=g[home?2:3],opp=g[home?3:2];if((f.team===null||team===f.team)&&(f.opp===null||opp===f.opp)&&(f.venue===null||home===f.venue))add(c.season+"-"+i,side?opp:team)}});
+ return{n:all.size,by:new Map([...by].map(([t,s])=>[t,s.size]))}}
+// Games each player appears in: at least one attempt as shooter, goalie or blocker
+function playerGames(data,f){const out=[new Map(),new Map(),new Map()],last=[new Map(),new Map(),new Map()];
+ scan(data,{...f,st:null,period:null,type:null,en:""},(c,i)=>{const key=c.season*10000+c.game[i];[c.sid[i],c.gid[i],c.bid[i]].forEach((p,r)=>{if(p&&last[r].get(p)!==key){last[r].set(p,key);out[r].set(p,(out[r].get(p)??0)+1)}})},{all:true});return out}
 // ---------- loading ----------
 async function bytes(name){let b;
  if(window.INLINE){if(!INLINE[name])throw new Error("preview");b=Uint8Array.from(atob(INLINE[name]),c=>c.charCodeAt(0))}
@@ -197,17 +221,17 @@ function spotPanel(){const p=spot??{x:74,y:0},key=cellKey(p.x,p.y),d=Math.hypot(
  const list=M.types.map((n,t)=>[t,n]).filter(([t,n])=>["wrist","snap","slap","backhand","tip-in","deflected","wrap-around"].includes(n)).sort((a,b)=>at(b[0])-at(a[0]));
  const sets=R2?[[$("h0").textContent,R],[$("h1").textContent,R2]]:[["Your selection",R]];
  $("spot").innerHTML=`<p>${spot?"Selected square":"In front of the net (tap a map to change)"}: <b>${Math.round(d)} ft</b> from the net.</p>
- <div class="wrap"><table><tr><th></th>${["Attempts",...KN,"Shooting %"].map(h=>`<th>${h}</th>`).join("")}</tr>${sets.map(([name,r])=>{const v=r.cells.get(key)??blank();return `<tr><td>${name}</td><td>${n0(sum(v))}</td>${v.map(n=>`<td>${n0(n)}</td>`).join("")}<td>${pc(v[0],v[0]+v[1])}</td></tr>`}).join("")}</table></div>
+ <div class="wrap"><table><tr><th></th>${["Attempts",...KN,"Shooting %"].map(h=>`<th>${h}</th>`).join("")}</tr>${sets.map(([name,r])=>{const v=r.cells.get(key)??blank();return `<tr><td>${name}</td><td>${show(sum(v),NG)}</td>${v.map(n=>`<td>${show(n,NG)}</td>`).join("")}<td>${pc(v[0],v[0]+v[1])}</td></tr>`}).join("")}</table></div>
  <p class="mut">League-wide chance that a shot on goal from this square scores, by shot type (since 2009-10, empty nets left out).</p>
  <div class="wrap"><table><tr><th>Shot type</th><th>Chance of a goal</th></tr>${list.map(([t])=>`<tr><td>${tname(t)}</td><td>${(100*at(t)).toFixed(1)}%</td></tr>`).join("")}</table></div>`}
 // ---------- shot map view ----------
 // Stacked columns. opt.pct: each column adds to 100%. opt.wide: minimum pixels per column, scrolling if needed
-function bars(el,note,rows,opt={}){const W=Math.max(300,$(el).clientWidth,46+rows.length*(opt.wide??0)),H=230,y0=H-24,max=opt.pct?100:rows.reduce((m,r)=>Math.max(m,sum(r.v)),1),step=(W-46)/Math.max(1,rows.length);
+function bars(el,note,rows,opt={}){const W=Math.max(300,$(el).clientWidth,46+rows.length*(opt.wide??0)),H=230,y0=H-24,max=opt.pct?100:rows.reduce((m,r)=>Math.max(m,sum(r.v)),0)||1,step=(W-46)/Math.max(1,rows.length);
  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:${W}px;max-width:none">`;
- for(let i=0;i<=4;i++){const y=y0-(y0-10)*i/4;s+=`<line x1="42" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="38" y="${y+4}" text-anchor="end" font-size="10" fill="var(--mut)">${n0(max*i/4)}${opt.pct?"%":""}</text>`}
+ for(let i=0;i<=4;i++){const y=y0-(y0-10)*i/4;s+=`<line x1="42" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="38" y="${y+4}" text-anchor="end" font-size="10" fill="var(--mut)">${opt.pct?n0(max*i/4):dec(max*i/4)}${opt.pct?"%":""}</text>`}
  rows.forEach((r,i)=>{let y=y0;const x=42+i*step,t=sum(r.v);if(t)r.v.forEach((n,k)=>{if(!n)return;const h=(opt.pct?100*n/t:n)/max*(y0-10);y-=h;s+=`<rect x="${x+step*.1}" y="${y}" width="${step*.8}" height="${h}" fill="${KC[k]}"/>`});
   if(r.label!=="")s+=`<text x="${x+step/2}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--mut)">${r.label}</text>`;
-  const tip=`${r.tip}: ${n0(t)} attempts · ${KN.map((n,k)=>`${n0(r.v[k])} ${n.toLowerCase()}${t?` (${pc(r.v[k],t)})`:""}`).join(", ")}`;
+  const tip=`${r.tip}: ${perGame?dec(t):n0(t)} attempts${perGame?" per game":""} · ${KN.map((n,k)=>`${perGame?dec(r.v[k]):n0(r.v[k])} ${n.toLowerCase()}${t?` (${pc(r.v[k],t)})`:""}`).join(", ")}`;
   s+=`<rect x="${x}" y="0" width="${step}" height="${y0}" fill="transparent" data-t="${tip}"><title>${tip}</title></rect>`});
  $(el).innerHTML=s+"</svg>"+`<div style="position:sticky;left:0">${KN.map((n,k)=>`<span style="color:${KC[k]}">■ ${n}</span>`).join(" &nbsp; ")}</div>`;
  $(el).querySelectorAll("[data-t]").forEach(c=>c.onpointerenter=c.onclick=()=>$(note).textContent=c.dataset.t)}
@@ -220,49 +244,106 @@ function timeChart(){const bin=+$("bin").value,period=$("period").value;
   const p=Math.floor(a/1200)+1,name=p<4?`Period ${p}`:p===4?"Overtime":`Overtime ${p-3}`,inP=a-(p-1)*1200;
   // axis labels: every 10 minutes, or every minute once the bars are wide enough apart
   const every=bin===1?60:bin===10?120:600,label=bin===1200?(p<4?"P"+p:p===4?"OT":"OT"+(p-3)):a%every<bin?String(Math.floor(a/60)):"";
-  rows.push({v,label,tip:bin===1200?name:`${name}, ${mmss(inP)}${bin>1?" to "+mmss(Math.min(1200,inP+bin)):""}`})}
+  rows.push({v:v.map(n=>amt(n,NG)),label,tip:bin===1200?name:`${name}, ${mmss(inP)}${bin>1?" to "+mmss(Math.min(1200,inP+bin)):""}`})}
  bars("time","tnote",rows,{wide:bin===1?2:bin===10?3:0});
  $("tnote").textContent=`Labels are game minutes. Hover or tap a bar for the numbers.${bin<30?" Swipe or scroll sideways to see the whole game.":""}`}
-const kindCols=v=>[sum(v),v[0],v[1],v[2],v[3],P(v[0],v[0]+v[1])];
+const kindCols=(v,g=NG)=>[cell(sum(v),g),cell(v[0],g),cell(v[1],g),cell(v[2],g),cell(v[3],g),P(v[0],v[0]+v[1])];
 const KH=["Attempts","Goals","Saves","Missed","Blocked","Shooting %"];
 function mapView(){heat();spotPanel();timeChart();
  table("dist",["Distance",...KH],BANDS.map((b,i)=>[{v:-i,s:b[1]},...kindCols(R.dist[i])]),[0,-1]);
  table("per",["Period",...KH],["1st","2nd","3rd","Overtime"].map((p,i)=>[{v:-i,s:p},...kindCols(R.per[i])]),[0,-1]);
  const tot=Object.values(R.reasons).reduce((a,b)=>a+b,0);
- table("why",["Reason","Shots","Share"],Object.entries(R.reasons).map(([i,n])=>{const t=M.reasons[i].replace(/-/g," ");return[t[0].toUpperCase()+t.slice(1),n,P(n,tot)]}),[1,-1])}
+ table("why",["Reason","Shots","Share"],Object.entries(R.reasons).map(([i,n])=>{const t=M.reasons[i].replace(/-/g," ");return[t[0].toUpperCase()+t.slice(1),cell(n,NG),P(n,tot)]}),[1,-1])}
 // ---------- rankings ----------
 const link=(id,p)=>`<a class="p" data-f="${id}" data-p="${p}">${esc(M.players[p])}</a>`;
 function rankView(){const min=Math.max(1,+$("min").value||1);
  table("rt",["Shot type","Attempts","Share","On goal","Goals","Shooting %","Expected %","Missed","Miss %"],
-  R.types.map((v,t)=>({v,t})).filter(o=>sum(o.v)-o.v[3]>0).map(({v,t})=>{const all=sum(v)-v[3],on=v[0]+v[1],xs=on;return[tname(t),all,P(all,sum(R.k)-R.k[3]),on,v[0],P(v[0],on),
-   {v:xs?R.txg[t]/xs:-1,s:R.txg[t]&&xs?pc(R.txg[t],xs):"–"},v[2],P(v[2],all)]}),[1,-1]);
+  R.types.map((v,t)=>({v,t})).filter(o=>sum(o.v)-o.v[3]>0).map(({v,t})=>{const all=sum(v)-v[3],on=v[0]+v[1],xs=on;return[tname(t),cell(all,NG),P(all,sum(R.k)-R.k[3]),cell(on,NG),cell(v[0],NG),P(v[0],on),
+   {v:xs?R.txg[t]/xs:-1,s:R.txg[t]&&xs?pc(R.txg[t],xs):"–"},cell(v[2],NG),P(v[2],all)]}),[1,-1]);
   const all=m=>[...m];
- const rates=v=>[...kindCols(v),P(v[0],sum(v),min),P(v[2],sum(v),min),P(v[3],sum(v),min)],RH=[...KH,"Goal %","Missed %","Blocked %"];
- table("rm",["Team",...RH],teamRows().map(([t,v])=>[{v:M.teams[t],s:logo(t)+esc(M.teams[t])},...rates(v)]),[1,-1]);
- table("rs",["Player","Team",...RH],all(R.sh).map(([p,v])=>[{v:M.players[p],s:link("shooter",p)},tri(R.shTeam.get(p)),...rates(v)]),[2,-1]);
- table("rg",["Goalie","Shots on goal","Saves","Goals against","Save %"],all(R.gk).map(([p,v])=>[{v:M.players[p],s:link("goalie",p)},v[0]+v[1],v[1],v[0],P(v[1],v[0]+v[1],min)]),[1,-1]);
- table("rb",["Blocker","Blocks"],all(R.bl).filter(([p,v])=>v[3]).map(([p,v])=>[{v:M.players[p],s:link("blocker",p)},v[3]]),[1,-1])}
+ const rates=(v,g)=>[g,...kindCols(v,g),P(v[0],sum(v),min),P(v[2],sum(v),min),P(v[3],sum(v),min)],RH=["Games",...KH,"Goal %","Missed %","Blocked %"];
+ table("rm",["Team",...RH],teamRows().map(([t,v])=>[{v:M.teams[t],s:logo(t)+esc(M.teams[t])},...rates(v,TG.get(t)??0)]),[2,-1]);
+ table("rs",["Player","Team",...RH],all(R.sh).map(([p,v])=>[{v:M.players[p],s:link("shooter",p)},tri(R.shTeam.get(p)),...rates(v,PG[0].get(p)??0)]),[3,-1]);
+ table("rg",["Goalie","Games","Shots on goal","Saves","Goals against","Save %"],all(R.gk).map(([p,v])=>[{v:M.players[p],s:link("goalie",p)},PG[1].get(p)??0,cell(v[0]+v[1],PG[1].get(p)),cell(v[1],PG[1].get(p)),cell(v[0],PG[1].get(p)),P(v[1],v[0]+v[1],min)]),[2,-1]);
+ table("rb",["Blocker","Games","Blocks"],all(R.bl).filter(([p,v])=>v[3]).map(([p,v])=>[{v:M.players[p],s:link("blocker",p)},PG[2].get(p)??0,cell(v[3],PG[2].get(p))]),[2,-1])}
 // ---------- team and season charts ----------
 const flip=v=>v===null?null:1-v;
 // Filters for a chart of every team: the team filter is dropped, and the opponent filter still applies
 const leagueFilters=f=>side?{...f,team:f.opp,opp:null,venue:flip(f.venue)}:{...f,team:null};
 // Filters for one team's own shots, or the shots taken against it
 const sideFilters=f=>side?{...f,team:f.opp,opp:f.team,venue:flip(f.venue)}:f;
-function teamTally(data,f){const m=new Map();scan(data,leagueFilters(f),(c,i,k,g,team,home)=>{const t=side?g[home?3:2]:team;let v=m.get(t);if(!v)m.set(t,v=blank());v[k]++});return m}
+function teamTally(data,f){const m=new Map(),put=(t,k)=>{let v=m.get(t);if(!v)m.set(t,v=blank());v[k]++};
+ if(f.team!==null&&f.opp!==null){
+  // each side's shots count as "taken" for itself and "allowed" for the other
+  const other={...f,team:f.opp,opp:f.team,venue:flip(f.venue)};
+  scan(data,f,(c,i,k)=>put(side?f.opp:f.team,k));scan(data,other,(c,i,k)=>put(side?f.team:f.opp,k));
+  const g=gameCount(data,f).n;TG=new Map([[f.team,g],[f.opp,g]])}
+ else{const q=leagueFilters(f);scan(data,q,(c,i,k,g,team,home)=>put(side?g[home?3:2]:team,k));TG=gameCount(data,q,side).by}
+ return m}
 const teamRows=()=>[...G];
-function teamChart(f){const by=+$("tsort").value,p=pct.tpct,value=v=>by<0?sum(v):p?v[by]/sum(v):v[by];
- const rows=teamRows().sort((a,b)=>value(b[1])-value(a[1])),max=rows.reduce((m,[,v])=>Math.max(m,sum(v)),1);
- $("tchart").innerHTML=rows.map(([t,v])=>{const n=sum(v),tip=`${M.teams[t]}: ${n0(n)} attempts · ${KN.map((k,i)=>`${n0(v[i])} ${k.toLowerCase()} (${pc(v[i],n)})`).join(", ")}`;
-  return `<div class="hrow${t===f.team?" on":""}" data-t="${esc(tip)}" title="${esc(tip)}"><b>${logo(t)}${tri(t)}</b><div><div class="split" style="width:${p?100:100*n/max}%">${v.map((x,i)=>`<div style="width:${n?100*x/n:0}%;background:${KC[i]}"></div>`).join("")}</div></div><span>${by<0?n0(n):p?pc(v[by],n):n0(v[by])}</span></div>`}).join("")||"<p>Nothing matches these filters.</p>";
+function teamChart(f){const by=+$("tsort").value,p=pct.tpct,tg=t=>TG.get(t)??0,value=([t,v])=>by<0?amt(sum(v),tg(t)):p?v[by]/sum(v):amt(v[by],tg(t));
+ const rows=teamRows().sort((a,b)=>value(b)-value(a)),max=rows.reduce((m,[t,v])=>Math.max(m,amt(sum(v),tg(t))),0)||1;
+ $("tchart").innerHTML=rows.map(([t,v])=>{const n=sum(v),tip=`${M.teams[t]}: ${show(n,tg(t))} attempts${perGame?` per game over ${tg(t)} games`:""} · ${KN.map((k,i)=>`${show(v[i],tg(t))} ${k.toLowerCase()} (${pc(v[i],n)})`).join(", ")}`;
+  return `<div class="hrow${t===f.team?" on":""}" data-t="${esc(tip)}" title="${esc(tip)}"><b>${logo(t)}${tri(t)}</b><div><div class="split" style="width:${p?100:100*amt(n,tg(t))/max}%">${v.map((x,i)=>`<div style="width:${n?100*x/n:0}%;background:${KC[i]}"></div>`).join("")}</div></div><span>${by<0?show(n,tg(t)):p?pc(v[by],n):show(v[by],tg(t))}</span></div>`}).join("")||"<p>Nothing matches these filters.</p>";
  $("tchartnote").textContent=`${KN.map((n,i)=>n+" "+["red","blue","orange","grey"][i]).join(", ")}. Tap a team for its numbers.`;
  $("tchart").querySelectorAll("[data-t]").forEach(r=>r.onpointerenter=r.onclick=()=>$("tchartnote").textContent=r.dataset.t)}
 async function seasonChart(f,me){const years=Object.keys(M.seasons).map(Number).sort((a,b)=>a-b),rows=[];let missing=0;
  if(years.some(y=>!S[y]))$("snote").textContent="Loading every season…";
  const loaded=await Promise.all(years.map(y=>season(y).catch(()=>null)));if(me!==run)return;
  loaded.forEach(c=>{if(!c){missing++;return}const v=blank();scan([c],{...sideFilters(f),from:"0",to:"9"},(c,i,k)=>v[k]++);
-  rows.push({v,label:"'"+String(c.season%100).padStart(2,"0"),tip:sl(c.season)})});
+  const g=gameCount([c],{...sideFilters(f),from:"0",to:"9"}).n;
+  rows.push({v:v.map(n=>amt(n,g)),label:"'"+String(c.season%100).padStart(2,"0"),tip:sl(c.season)})});
  bars("schart","snote",rows,{pct:!!pct.spct});
  $("snote").textContent=`Each label is the year the season started. The latest season is still in progress. Before 2009-10 there are only goals and saves.${missing?(window.INLINE?" This preview only holds two seasons; the live page shows them all.":" Some seasons couldn't be loaded."):""}`}
+// ---------- percentiles ----------
+const count=k=>({f:(v,g)=>amt(k<0?sum(v):v[k],g),s:x=>perGame?dec(x):n0(x)});
+const rate=(a,b)=>({f:v=>b(v)?100*a(v)/b(v):null,s:x=>x.toFixed(1)+"%",rate:b});
+const BS=[["Shot attempts",count(-1)],["Goals",count(0)],["Saves",count(1)],["Missed",count(2)],["Blocked",count(3)],
+ ["Shooting %",rate(v=>v[0],v=>v[0]+v[1])],["Goal %",rate(v=>v[0],sum)],["Missed %",rate(v=>v[2],sum)],["Blocked %",rate(v=>v[3],sum)]];
+const HC=["#0b63ce","#d9620b"];
+const nth=n=>n+([11,12,13].includes(n%100)?"th":["th","st","nd","rd"][n%10]??"th");
+const quart=(a,p)=>{const i=(a.length-1)*p,l=Math.floor(i);return a[l].x+((a[l+1]??a[l]).x-a[l].x)*(i-l)};
+const rank=(a,x)=>Math.round(100*(a.filter(o=>o.x<x).length+a.filter(o=>o.x===x).length/2)/a.length);
+let POP,picked={ha:"",hb:""};
+// Everyone is measured against the whole league: team and player picks only mark who is highlighted
+function population(data,f){const players=$("who").value==="p";
+ const q={...f,team:null,opp:f.team===null?f.opp:null,shooter:null};
+ if(!players){const lq=leagueFilters(q),m=new Map();scan(data,lq,(c,i,k,g,team,home)=>{const t=side?g[home?3:2]:team;let v=m.get(t);if(!v)m.set(t,v=blank());v[k]++});
+  const games=gameCount(data,lq,side).by;
+  return{players,list:[...m].map(([id,v])=>({id,v,g:games.get(id)??0,name:M.teams[id],short:tri(id)}))}}
+ const m=new Map();scan(data,q,(c,i,k)=>{const p=c.sid[i];if(!p)return;let v=m.get(p);if(!v)m.set(p,v=blank());v[k]++});
+ const games=playerGames(data,q)[0],min=Math.max(1,+$("ming").value||1);
+ return{players,min,everyone:m,games,list:[...m].map(([id,v])=>({id,v,g:games.get(id)??0,name:M.players[id],short:M.players[id]})).filter(o=>o.g>=min)}}
+function percentiles(data,f){
+ // the pickers start on whatever team or player is filtered above
+ for(const [el,v] of [["ha",f.team],["hb",f.opp]])if($(el).dataset.from!==String(v)){$(el).dataset.from=String(v);if(v!==null)$(el).value=v}
+ if($("pa").dataset.from!==String(f.shooter)){$("pa").dataset.from=String(f.shooter);if(f.shooter>0)$("pa").value=M.players[f.shooter]}
+ POP=population(data,f);
+ document.querySelectorAll("#rank .pt").forEach(e=>e.hidden=POP.players);document.querySelectorAll("#rank .pp").forEach(e=>e.hidden=!POP.players);
+ if(POP.players)$("lp").innerHTML=[...POP.everyone.keys()].map(p=>M.players[p]).sort().map(v=>`<option value="${esc(v)}">`).join("");
+ const ids=POP.players?["pa","pb"].map(i=>pid[$(i).value.trim().toLowerCase()]):["ha","hb"].map(i=>$(i).value===""?undefined:+$(i).value);
+ // picked players are marked even if they are under the minimum games
+ const picks=ids.map((id,j)=>{if(id===undefined)return null;const v=POP.players?POP.everyone.get(id):POP.list.find(o=>o.id===id)?.v;if(!v)return null;
+  return{id,v,g:POP.players?POP.games.get(id)??0:POP.list.find(o=>o.id===id).g,name:POP.players?M.players[id]:M.teams[id],color:HC[j],j}}).filter(Boolean);
+ const [label,st]=BS[+$("bstat").value],per=perGame&&!st.rate?" per game":"",group=POP.players?"players":"teams";
+ const values=(d,list)=>list.map(o=>({...o,x:d.f(o.v,o.g)})).filter(o=>o.x!==null).sort((a,b)=>a.x-b.x);
+ const a=values(st,POP.list),marks=picks.map(p=>({...p,x:st.f(p.v,p.g)})).filter(p=>p.x!==null);
+ if(!a.length){$("box").innerHTML=`<p class="mut">Nothing to compare. ${POP.players?"Lower the minimum games.":""}</p>`}
+ else{const xs=a.map(o=>o.x).concat(marks.map(m=>m.x)),lo=Math.min(...xs),hi=Math.max(...xs),W=Math.max(300,$("box").clientWidth||900),H=86,y=36,X=v=>14+(hi===lo?.5:(v-lo)/(hi-lo))*(W-28);
+  const q1=quart(a,.25),md=quart(a,.5),q3=quart(a,.75),I=1.5*(q3-q1),inside=a.filter(o=>o.x>=q1-I&&o.x<=q3+I),w0=inside[0].x,w1=inside[inside.length-1].x;
+  let out=`<svg viewBox="0 0 ${W} ${H}">`;
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;out+=`<line x1="${X(v)}" x2="${X(v)}" y1="4" y2="${H-20}" stroke="var(--line)"/><text x="${X(v)}" y="${H-6}" text-anchor="${i===0?"start":i===4?"end":"middle"}" font-size="11" fill="var(--mut)">${st.s(v)}</text>`}
+  out+=`<line x1="${X(w0)}" x2="${X(w1)}" y1="${y}" y2="${y}" stroke="var(--mut)"/>`+[w0,w1].map(w=>`<line x1="${X(w)}" x2="${X(w)}" y1="${y-10}" y2="${y+10}" stroke="var(--mut)"/>`).join("")+
+   `<rect x="${X(q1)}" y="${y-18}" width="${Math.max(1,X(q3)-X(q1))}" height="36" fill="#dbe9fb" stroke="var(--c1)"><title>25th ${st.s(q1)}, median ${st.s(md)}, 75th ${st.s(q3)}</title></rect><line x1="${X(md)}" x2="${X(md)}" y1="${y-18}" y2="${y+18}" stroke="var(--fg)" stroke-width="2.5"/>`;
+  // teams are few enough to show every one of them as a dot
+  for(const o of a)if(!POP.players||o.x<q1-I||o.x>q3+I)out+=`<circle cx="${X(o.x)}" cy="${y}" r="3" fill="var(--mut)" opacity=".55"><title>${esc(o.name)}: ${st.s(o.x)}</title></circle>`;
+  marks.forEach(m=>{const cx=X(m.x),cy=y+(m.j?9:-9);out+=`<path d="M${cx},${cy-9}L${cx+8},${cy}L${cx},${cy+9}L${cx-8},${cy}Z" fill="${m.color}" stroke="#fff"><title>${esc(m.name)}: ${st.s(m.x)}</title></path>`});
+  $("box").innerHTML=out+"</svg>"+marks.map(m=>`<span style="color:${m.color}">◆ ${esc(m.name)}: <b>${st.s(m.x)}</b>${per}, ${nth(rank(a,m.x))} percentile</span>`).join(" &nbsp; ")}
+ $("boxnote").textContent=`${label}${per} across ${a.length} ${group}${POP.players?` with at least ${POP.min} games with an attempt`:""}. 25th: ${a.length?st.s(quart(a,.25)):"–"}, median: ${a.length?st.s(quart(a,.5)):"–"}, 75th: ${a.length?st.s(quart(a,.75)):"–"}.`;
+ $("pctbars").innerHTML=picks.length&&POP.list.length?BS.map(([n,d])=>{const all=values(d,POP.list);return `<div style="margin-bottom:6px"><div class="mut">${n}${perGame&&!d.rate?" per game":""}</div>${picks.map(p=>{const x=d.f(p.v,p.g),r=x===null||!all.length?null:rank(all,x);
+  return `<div class="hrow" style="grid-template-columns:${POP.players?84:52}px 1fr 96px;cursor:default" title="${esc(p.name)}"><b style="color:${p.color};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${POP.players?esc(p.name.split(" ").slice(1).join(" ")||p.name):tri(p.id)}</b><div style="background:var(--card);border-radius:3px"><div style="height:10px;border-radius:3px;width:${r??0}%;background:${p.color}"></div></div><span>${r??"–"} <span class="mut">(${x===null?"–":d.s(x)})</span></span></div>`}).join("")}</div>`}).join(""):`<p class="mut">Pick a ${POP.players?"player":"team"} above to see where they rank on every stat.</p>`;
+ $("leadt").textContent=`${label}${per}: all ${group}`;
+ table("lead",[POP.players?"Player":"Team","Games",label,"Percentile"],a.map(o=>[{v:o.name,s:POP.players?link("shooter",o.id):logo(o.id)+esc(o.name)},o.g,{v:o.x,s:st.s(o.x)},rank(a,o.x)]),[2,-1])}
 // ---------- games ----------
 // Shot counts for both teams in every game. Team, opponent and venue pick which games are listed, not whose shots count
 function gameCounts(data,f){const m=new Map(),add=(key,k)=>{let v=m.get(key);if(!v)m.set(key,v=blank());v[k]++};
@@ -338,6 +419,7 @@ async function render(){const me=++run,need=needed();
  document.querySelectorAll("[data-en]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.en===en));
  document.querySelectorAll("[data-toggle] button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.v===pct[b.parentElement.dataset.toggle]));
  document.querySelectorAll("select.side").forEach(el=>el.value=side);
+ document.querySelectorAll("[data-pg]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.pg===perGame));
  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===view));
  document.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",!!kinds[b.dataset.k]));$("allk").setAttribute("aria-pressed",kinds.every(Boolean));
  for(const v of ["map","rank","charts","games"])$(v).hidden=v!==view;
@@ -345,13 +427,15 @@ async function render(){const me=++run,need=needed();
  let data=[],missing=false;
  for(const y of need){try{data.push(await season(y))}catch(e){missing=true}if(me!==run)return}
  const notes=follow(data);f=filters();lists(data,f);
- R=tally(data,f);
+ R=tally(data,f);NG=gameCount(data,f).n;
  // with a team picked, a second rink shows the shots taken against it
  const players=f.shooter!==null||f.goalie!==null||f.blocker!==null;
  R2=f.team!==null&&!players?tally(data,{...f,team:f.opp,opp:f.team,venue:f.venue===null?null:1-f.venue}):null;
  $("h0").textContent=R2?`${tri(f.team)} shots${f.opp!==null?" vs "+tri(f.opp):""}`:"";
  $("h1").textContent=R2?`Shots against ${tri(f.team)}${f.opp!==null?" by "+tri(f.opp):""}`:"";
  if(f.team!==null&&players&&view==="map")notes.push("The shots-against rink is hidden while a player is picked.");
+ if(perGame){const who=f.shooter!==null||f.goalie!==null||f.blocker!==null;
+  notes.push(`Per game figures ${who?`use the ${n0(NG)} games where the picked player had at least one attempt, faced one or blocked one`:f.team===null&&f.opp===null?`are for both teams combined, over ${n0(NG)} games`:`are over ${n0(NG)} games`}.`)}
  if(f.en&&kinds[3])notes.push("For blocked shots, empty net is only known where the game situation has been filled in.");
  if(missing)notes.push(window.INLINE?"This preview only holds the last two seasons. The live page has every season.":"Some seasons couldn't be loaded. Check your connection and try again.");
  for(const [id,name] of [["shooter","player"],["goalie","goalie"],["blocker","blocking player"]])if(f[id]===-1)notes.push(`No ${name} matches "${esc($(id).value)}". Pick one from the suggestions.`);
@@ -360,16 +444,16 @@ async function render(){const me=++run,need=needed();
  if(data.some(c=>c.season<2009))notes.push("Before 2009-10 the data only has goals and saves, with no locations. Percentages that include those seasons will look different.");
  // how much of the selection has a known situation
  let known=0,total=0;scan(data,{...f,st:null},(c,i)=>{total++;if(c.st[i]&3)known++});
- if(f.st!==null&&known<total)notes.push(`Game situation is known for ${pc(known,total,0)} of these shots so far. Only those are shown. The daily update fills in more past games.`);
+ if(f.st!==null&&known<total)notes.push(`Game situation is known for ${pc(known,total,0)} of these shots. Only those are shown. It is mostly missing before 2009-10.`);
  $("notes").innerHTML=notes.map(n=>`<div class="note">${n}</div>`).join("");
  const k=R.k,t=sum(k),share=largest(k),sel=KN.map((n,i)=>i).filter(i=>kinds[i]);
- $("cards").innerHTML=[["Shot attempts",n0(t),""],...KN.map((n,i)=>[n,t?share[i].toFixed(1)+"%":"–",n0(k[i])+" shots"]),
+ $("cards").innerHTML=[[perGame?"Shot attempts per game":"Shot attempts",show(t,NG),perGame?`${n0(t)} in ${n0(NG)} games`:""],...KN.map((n,i)=>[n,t?share[i].toFixed(1)+"%":"–",show(k[i],NG)+(perGame?" per game":" shots")]),
   ["Shooting %",pc(k[0],k[0]+k[1]),"goals per shot on goal"],["Expected shooting %",R.xgShots?pc(R.xg,R.xgShots):"–",R.xgShots?`actual on the same shots: ${pc(R.xgGoals,R.xgShots)}`:"needs shots at a goalie with a location"]]
   .map(([a,b,c])=>`<div class="card"><span>${a}</span><b>${b}</b><span>${c}</span></div>`).join("");
  $("split").innerHTML=k.map((n,i)=>`<div style="width:${share[i]}%;background:${KC[i]}" title="${KN[i]} ${share[i]}%"></div>`).join("");
- $("types").innerHTML=R.types.map((v,i)=>({v,i})).filter(o=>o.i&&sum(o.v)).sort((a,b)=>sum(b.v)-sum(a.v)).map(({v,i})=>`<div class="card"><span>${tname(i)}</span><b>${n0(sum(v))}</b><span>${n0(v[0])} goal${v[0]===1?"":"s"} · ${pc(v[0],v[0]+v[1])} shooting</span></div>`).join("");
+ $("types").innerHTML=R.types.map((v,i)=>({v,i})).filter(o=>o.i&&sum(o.v)).sort((a,b)=>sum(b.v)-sum(a.v)).map(({v,i})=>`<div class="card"><span>${tname(i)}</span><b>${show(sum(v),NG)}</b><span>${show(v[0],NG)} goal${!perGame&&v[0]===1?"":"s"}${perGame?" per game":""} · ${pc(v[0],v[0]+v[1])} shooting</span></div>`).join("");
  if(view==="map")mapView();
- else if(view==="rank"){G=teamTally(data,f);rankView()}
+ else if(view==="rank"){G=teamTally(data,f);PG=playerGames(data,f);percentiles(data,f);rankView()}
  else if(view==="charts"){G=teamTally(data,f);teamChart(f);await seasonChart(f,me)}
  else await gamesView(data,f)}
 // ---------- setup ----------
@@ -382,21 +466,24 @@ function options(){const teams=M.teams.map((n,i)=>`<option value="${i}">${esc(n)
  const years=Object.keys(M.seasons).map(Number).sort((a,b)=>b-a);
  $("preset").innerHTML=`<option value="">Custom dates</option>`+years.map(y=>`<option value="${y}">${sl(y)} season</option>`).join("")+'<option value="d30">Last 30 days</option><option value="l5">Last 5 seasons</option><option value="all">All seasons</option>';
  $("preset").value=String(years[0]);
+ $("ha").innerHTML=$("hb").innerHTML='<option value="">None</option>'+teams;
+ $("bstat").innerHTML=BS.map(([n],i)=>`<option value="${i}">${n}</option>`).join("");
  // Players who share a name get a number so each can be picked
  const seen={};M.players.forEach((n,i)=>{if(!i)return;const k=n.toLowerCase();seen[k]=(seen[k]??0)+1;const label=seen[k]>1?`${n} (${seen[k]})`:n;if(seen[k]>1)M.players[i]=label;pid[label.toLowerCase()]=i})}
 async function start(){M=JSON.parse(new TextDecoder().decode(await bytes("meta.json.gz")));
  options();preset("");$("load").hidden=true;$("app").hidden=false;
  const go=()=>{page=0;return render()},dates=go;
- for(const id of ["gtype","venue","st","period","type","shooter","goalie","blocker","min","tsort"])$(id).onchange=go;
+ for(const id of ["gtype","venue","st","period","type","shooter","goalie","blocker","min","tsort","who","bstat","ha","hb","pa","pb","ming"])$(id).onchange=go;
  for(const id of ["team","opp"])$(id).onchange=()=>{auto[id]=false;go()};
  $("bin").onchange=()=>render();
+ document.querySelectorAll("[data-pg]").forEach(b=>b.onclick=()=>{perGame=+b.dataset.pg;sorts={};render()});
  document.querySelectorAll("[data-en]").forEach(b=>b.onclick=()=>{en=b.dataset.en;go()});
  document.querySelectorAll("[data-toggle] button").forEach(b=>b.onclick=()=>{pct[b.parentElement.dataset.toggle]=+b.dataset.v;render()});
  document.querySelectorAll("select.side").forEach(el=>el.onchange=()=>{side=+el.value;render()});
  for(const id of ["from","to"])$(id).onchange=()=>{$("preset").value="";dates()};
  $("preset").onchange=()=>{if($("preset").value)preset($("preset").value);dates()};
  $("mode").onchange=()=>render();
- for(const id of ["shooter","goalie","blocker"])$(id).onfocus=()=>$(id).select();
+ for(const id of ["shooter","goalie","blocker","pa","pb"])$(id).onfocus=()=>$(id).select();
  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
  // From "everything", tapping one outcome shows just that one; after that taps add or remove
  document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=+b.dataset.k;if(kinds.every(Boolean)){kinds=[0,0,0,0];kinds[k]=1}else{kinds[k]^=1;if(!kinds.some(Boolean))kinds=[1,1,1,1]}go()});
