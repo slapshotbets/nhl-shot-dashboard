@@ -154,6 +154,14 @@ def strength(sit, home):
     diff = diff if home else -diff
     return 2 if diff > 0 else 3 if diff < 0 else 1
 
+def empty_net(sit, home):
+    """True when the team being shot at had pulled its goalie."""
+    try:
+        away_g, away_s, home_s, home_g = (int(c) for c in str(int(float(sit))).zfill(4))
+    except ValueError:
+        return False
+    return away_s + home_s > 1 and (away_g if home else home_g) == 0
+
 def attack_directions(rows):
     """Which way each team was shooting in each period, judged from its shots that weren't blocked."""
     votes = {}
@@ -197,10 +205,11 @@ def build(standalone=False):
                 d = votes.get((r["game"], r["home"], r["period"]), 0) or -votes.get((r["game"], str(1 - home), r["period"]), 0)
                 d = (1 if d > 0 else -1) if d else (1 if rx >= 0 else -1)
                 x, y = max(-100, min(100, rx * d)), max(-42, min(42, ry * d))
+            situation = r.get("sit") or sit.get((r["game"], r["event"]), "")
             values = (("game", game_ix[r["game"]]), ("sec", (period - 1) * 1200 + int(r["sec"])), ("sid", pid(r["sid"])), ("gid", pid(r["gid"])),
                       ("bid", pid(r["bid"])), ("kind", KINDS.index(r["kind"]) | home << 2), ("period", min(period, 255)),
                       ("type", ix(types, r["type"])), ("reason", ix(reasons, r["reason"])), ("x", x), ("y", y),
-                      ("st", strength(r.get("sit") or sit.get((r["game"], r["event"]), ""), home)))
+                      ("st", strength(situation, home) | empty_net(situation, home) << 2))
             for k, v in values:
                 cols[k].append(v)
             # shot quality model: goals per shot on goal, leaving out empty nets
