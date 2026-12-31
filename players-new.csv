@@ -1,5 +1,6 @@
 id,name
 8470613,Brent Burns
+8470621,Corey Perry
 8471214,Alex Ovechkin
 8471215,Evgeni Malkin
 8471675,Sidney Crosby
@@ -24,6 +25,7 @@ id,name
 8474578,Erik Karlsson
 8474586,Jordan Eberle
 8474590,John Carlson
+8474593,Jacob Markstrom
 8474596,Jake Allen
 8474600,Roman Josi
 8474716,Jared Spurgeon
@@ -33,6 +35,7 @@ id,name
 8475170,Brayden Schenn
 8475171,Oliver Ekman-Larsson
 8475172,Nazem Kadri
+8475179,Dmitry Kulikov
 8475184,Chris Kreider
 8475188,Brayden McNabb
 8475200,Dmitry Orlov
@@ -46,7 +49,10 @@ id,name
 8475343,Nic Dowd
 8475455,Brenden Dillon
 8475660,Cam Talbot
+8475683,Sergei Bobrovsky
 8475690,Chris Tanev
+8475692,Mats Zuccarello
+8475722,Jason Zucker
 8475726,Tyler Toffoli
 8475745,Charlie Coyle
 8475753,Justin Faulk
@@ -137,6 +143,7 @@ id,name
 8477220,Nate Schmidt
 8477346,MacKenzie Weegar
 8477365,Connor Clifton
+8477384,Joshua Brown
 8477402,Pavel Buchnevich
 8477404,Jake Guentzel
 8477409,Carter Verhaeghe
@@ -163,6 +170,7 @@ id,name
 8477501,Valeri Nichushkin
 8477504,Josh Morrissey
 8477505,Alexander Wennberg
+8477506,Ryan Pulock
 8477511,Anthony Mantha
 8477527,Ross Johnston
 8477810,Joel Hanley
@@ -189,6 +197,7 @@ id,name
 8477986,Brandon Montour
 8477987,Ryan Donato
 8477989,Christian Dvorak
+8478009,Ilya Sorokin
 8478010,Brayden Point
 8478013,Jake Walman
 8478020,Michael Amadio
@@ -254,6 +263,7 @@ id,name
 8478874,Adam Gaudette
 8478882,Vladislav Gavrikov
 8478911,Matt Roy
+8478916,Joey Daccord
 8478970,Jalen Chatfield
 8478975,Mason Marchment
 8479066,Ryan Lomberg
@@ -272,6 +282,7 @@ id,name
 8479371,Dante Fabbro
 8479372,Josh Mahura
 8479378,Logan Stanley
+8479385,Jordan Kyrou
 8479393,Noah Gregor
 8479394,Carter Hart
 8479400,Pierre-Luc Dubois
@@ -299,6 +310,7 @@ id,name
 8479987,Morgan Geekie
 8479992,Michael Rasmussen
 8479996,Cody Glass
+8479999,Casey Mittelstadt
 8480002,Nico Hischier
 8480003,Jesper Boqvist
 8480007,Jonas Rondbjerg
@@ -310,6 +322,7 @@ id,name
 8480035,Henri Jokiharju
 8480036,Miro Heiskanen
 8480039,Martin Necas
+8480045,Ukko-Pekka Luukkonen
 8480049,Dylan Samberg
 8480068,Ryan Poehling
 8480069,Cale Makar
@@ -424,6 +437,7 @@ id,name
 8481732,Andre Lee
 8481754,Nikita Nesterenko
 8481789,Tye Kartye
+8481806,Louis Crevier
 8482055,Drew O'Connor
 8482062,Cole Smith
 8482073,Braden Schneider
@@ -464,6 +478,7 @@ id,name
 8482221,Devon Levi
 8482245,Artem Zub
 8482259,Bobby McMann
+8482447,Leevi Meriläinen
 8482451,Mikael Pyyhtia
 8482459,Tyrel Bauer
 8482460,Matt Rempe
