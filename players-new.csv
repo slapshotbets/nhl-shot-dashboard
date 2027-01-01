@@ -62,6 +62,7 @@ id,name
 8475768,Jaden Schwartz
 8475790,Erik Gudbranson
 8475791,Taylor Hall
+8475794,Tyler Seguin
 8475798,Mikael Granlund
 8475799,Nino Niederreiter
 8475809,Scott Wedgewood
@@ -80,6 +81,7 @@ id,name
 8476392,Adam Lowry
 8476393,Nick Cousins
 8476399,Blake Coleman
+8476412,Jordan Binnington
 8476419,Jean-Gabriel Pageau
 8476429,Scott Mayfield
 8476441,Joel Edmundson
@@ -267,6 +269,8 @@ id,name
 8478970,Jalen Chatfield
 8478975,Mason Marchment
 8479066,Ryan Lomberg
+8479193,Casey DeSmith
+8479292,Charlie Lindgren
 8479314,Matthew Tkachuk
 8479318,Auston Matthews
 8479323,Adam Fox
@@ -285,6 +289,7 @@ id,name
 8479385,Jordan Kyrou
 8479393,Noah Gregor
 8479394,Carter Hart
+8479398,Samuel Girard
 8479400,Pierre-Luc Dubois
 8479406,Filip Gustavsson
 8479407,Jesper Bratt
@@ -293,6 +298,7 @@ id,name
 8479425,Filip Hronek
 8479442,Troy Stecher
 8479520,Brandon Duhaime
+8479550,Tanner Laczynski
 8479576,Vincent Desharnais
 8479638,Justin Brazeau
 8479639,Dylan Coghlan
@@ -356,6 +362,7 @@ id,name
 8480802,Ryan McLeod
 8480803,Evan Bouchard
 8480806,Isac Lundeström
+8480813,Joseph Veleno
 8480817,K'Andre Miller
 8480825,Patrick Giles
 8480830,Andrei Svechnikov
@@ -382,7 +389,9 @@ id,name
 8481028,Martin Pospisil
 8481032,Paul Cotter
 8481033,Akira Schmid
+8481043,Cole Koepke
 8481056,Spencer Stastney
+8481068,Yegor Sharangovich
 8481122,Simon Benoit
 8481163,Chase Wouters
 8481186,Logan O'Connor
@@ -427,6 +436,7 @@ id,name
 8481624,Ilya Mikheyev
 8481641,Joel Kiviranta
 8481656,Aliaksei Protas
+8481668,Arturs Silovs
 8481692,Dustin Wolf
 8481711,Matias Maccelli
 8481719,Max Crozier
@@ -464,11 +474,13 @@ id,name
 8482132,Brett Berard
 8482142,Jamie Drysdale
 8482146,Luke Evangelista
+8482148,Hendrix Lapierre
 8482149,Cole Perfetti
 8482155,Alex Laferriere
 8482157,Will Cuylle
 8482159,Tyson Foerster
 8482165,Yan Kuznetsov
+8482171,William Wallinder
 8482175,JJ Peterka
 8482176,Wyatt Kaiser
 8482177,Marat Khusnutdinov
@@ -514,6 +526,7 @@ id,name
 8482762,Simon Edvinsson
 8482765,Isak Rosen
 8482775,Oliver Kapanen
+8482802,Carter Mazur
 8482803,Olen Zellweger
 8482807,Ethan Del Mastro
 8482809,Jackson Blake
@@ -567,6 +580,7 @@ id,name
 8483678,Elias Pettersson
 8483679,Anton Johansson
 8483686,Adam Engstrom
+8483690,Noah Laba
 8483695,Amadeus Lombardi
 8483703,Sergei Murashov
 8483710,Dennis Hildeby
